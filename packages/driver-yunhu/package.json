@@ -1,0 +1,8 @@
+{
+  "name": "@channel-service/driver-yunhu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Yunhu bot driver (long connection or webhook mode, token in query string).",
+  "main": "index.js"
+}

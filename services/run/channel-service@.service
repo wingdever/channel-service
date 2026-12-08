@@ -1,0 +1,18 @@
+[Unit]
+Description=IM channel service (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/channel-service
+ExecStart=/usr/bin/node %h/channel-service/services/run/cli.js --channel %i --quiet
+Environment=CHANNEL_SERVICE_DATA_DIR=%h/.channel-service
+Restart=always
+RestartSec=5
+# one process per instance; the lock file is the real guard, this is defence in depth
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

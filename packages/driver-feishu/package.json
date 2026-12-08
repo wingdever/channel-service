@@ -1,0 +1,8 @@
+{
+  "name": "@channel-service/driver-feishu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Feishu / Lark bot driver (WebSocket transport, SDK connector, card projection).",
+  "main": "index.js"
+}

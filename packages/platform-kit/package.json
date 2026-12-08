@@ -1,0 +1,8 @@
+{
+  "name": "@channel-service/platform-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Platform egress primitives: error taxonomy, auth strategies, outbound rate-limit/retry queue, segmentation.",
+  "main": "index.js"
+}

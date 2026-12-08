@@ -1,0 +1,6 @@
+node_modules/
+*.log
+.DS_Store
+# runtime state never belongs in the repo
+channels.json
+data/

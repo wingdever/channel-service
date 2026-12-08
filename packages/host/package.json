@@ -1,0 +1,8 @@
+{
+  "name": "@channel-service/host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Service lifecycle: registry, manager, callback surface, inbound pipeline, SQLite history, lock, token.",
+  "main": "index.js"
+}

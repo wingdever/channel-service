@@ -1,0 +1,47 @@
+{
+  "channels": [
+    {
+      "id": "alice-qq",
+      "type": "qq",
+      "enabled": true,
+      "trust": "allowlist",
+      "credentials": {
+        "appId": "",
+        "appSecret": "",
+        "botId": ""
+      },
+      "options": {
+        "intents": 33554432,
+        "qps": 3,
+        "servicePort": 18766
+      }
+    },
+    {
+      "id": "wing-bot",
+      "type": "feishu",
+      "enabled": false,
+      "credentials": {
+        "appId": "",
+        "appSecret": ""
+      },
+      "options": {
+        "servicePort": 18767
+      }
+    },
+    {
+      "id": "ami-yunhu",
+      "type": "yunhu",
+      "enabled": false,
+      "credentials": {
+        "botId": "",
+        "token": ""
+      },
+      "options": {
+        "mode": "ws",
+        "qps": 3,
+        "throttleMs": 300,
+        "servicePort": 18768
+      }
+    }
+  ]
+}

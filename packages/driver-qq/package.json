@@ -1,0 +1,8 @@
+{
+  "name": "@channel-service/driver-qq",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "QQ bot driver (WebSocket gateway, approval/plan/question cards, interaction clicks).",
+  "main": "index.js"
+}

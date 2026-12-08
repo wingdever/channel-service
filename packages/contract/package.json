@@ -1,0 +1,8 @@
+{
+  "name": "@channel-service/contract",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Channel slot contract and session naming policy. Zero dependencies; mirrored by the agent core.",
+  "main": "index.js"
+}
