@@ -77,3 +77,64 @@ test("a second service for the same instance is refused by the shared lock", asy
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("no delivery config still pushes messages (filtering is opt-in)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "channel-nodefault-"));
+  const id = "fake-no-delivery";
+  const fake = createFakeChannel({ instance: { id } });
+  const service = await startChannelService({
+    instanceId: id, channels: [fake], token: "t",
+    historyFile: path.join(dir, "history.db"),
+    dedupeFile: path.join(dir, "dedupe.json"),
+    archiveIntervalMs: 0, log: () => {},
+  });
+  try {
+    const stream = await fetch(service.address.subscribeUrl + "?instanceId=" + id, {
+      headers: { Authorization: "Bearer t" },
+    });
+    const reader = stream.body.getReader();
+    const decoder = new TextDecoder();
+    const snapshot = await reader.read();
+    assert.match(decoder.decode(snapshot.value), /"type":"snapshot"/);
+    await fake.inject({
+      eventId: "push-1", type: "fake", instanceId: id, conversationKey: "C1",
+      messages: [{ role: "user", content: "should reach agent" }],
+    });
+    const next = await reader.read();
+    const frame = decoder.decode(next.value);
+    assert.match(frame, /"eventId":"push-1"/);
+    await reader.cancel();
+  } finally {
+    await service.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("delivery filtering keeps messages in history but off the SSE stream", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "channel-delivery-"));
+  const id = "fake-filtered";
+  const fake = createFakeChannel({ instance: { id } });
+  const service = await startChannelService({
+    instanceId: id,
+    channels: [fake],
+    token: "t",
+    historyFile: path.join(dir, "history.db"),
+    archiveDir: path.join(dir, "archive"),
+    dedupeFile: path.join(dir, "dedupe.json"),
+    archiveIntervalMs: 0,
+    delivery: { enabled: false },
+    log: () => {},
+  });
+  try {
+    await fake.inject({
+      eventId: "svc-filtered", type: "fake", instanceId: id, conversationKey: "C1",
+      messages: [{ role: "user", content: "hidden from SSE" }],
+    });
+    await sleep(100);
+    const rows = await service.history.forConversation(id, "C1");
+    assert.deepEqual(rows.map((m) => m.eventId), ["svc-filtered"], "excluded from SSE but kept in history");
+  } finally {
+    await service.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

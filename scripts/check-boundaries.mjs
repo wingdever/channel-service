@@ -49,6 +49,7 @@ const ALLOWED = {
   "driver-qq": ["contract", "platform-kit"],
   "driver-feishu": ["contract", "platform-kit"],
   "driver-yunhu": ["contract", "platform-kit"],
+  admin: ["contract", "platform-kit", "host"],
 };
 for (const [pkg, allowed] of Object.entries(ALLOWED)) {
   const dir = path.join(ROOT, "packages", pkg);

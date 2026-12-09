@@ -2,16 +2,18 @@
 
 // Where this service keeps its state.
 //
-// Unlike core, a standalone channel service has no repository to live inside:
-// it may be installed under /usr/lib, in a container, or in a checkout. So the
-// data root is an explicit input (env or --data-dir), never inferred from the
-// module's own __dirname. Inferring it was correct while this code lived in
-// agent/lib/ and is wrong the moment it ships as its own package.
+// The default is the repository root (two levels up from packages/host), so
+// runtime config (channels.json) and data (data/channels/...) live beside the
+// checkout and are kept out of git by .gitignore. Deployments that install the
+// package elsewhere can override the root with CHANNEL_SERVICE_DATA_DIR or
+// --data-dir — the default is a convenience, not a constraint.
 
-import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-export const DEFAULT_DATA_DIR = path.join(os.homedir(), ".channel-service");
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export const DEFAULT_DATA_DIR = path.resolve(__dirname, "..", "..");
 
 let override = null;
 

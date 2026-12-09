@@ -295,6 +295,25 @@ test("images keep their dimensions and voice keeps the wav url", () => {
   assert.equal(img.messages[0].content, "看图\n[attachment] p.jpg (image/jpeg 1920x1080, 250.0KB)");
   assert.equal(img.mentioned, true, "the mention flag still comes from the event type");
 
+  // Full group-message mode delivers @-bot messages as GROUP_MESSAGE_CREATE;
+  // QQ marks the bot with mentions[].is_you.
+  const full = parseDispatch({
+    t: "GROUP_MESSAGE_CREATE",
+    d: {
+      id: "m_full", content: "<@7A3B...> how are you", group_openid: "g", author: { id: "u" },
+      mentions: [{ id: "bot", is_you: true, bot: true }],
+    },
+  });
+  assert.equal(full.mentioned, true, "is_you marks an @-bot message in full mode");
+  const plain = parseDispatch({
+    t: "GROUP_MESSAGE_CREATE",
+    d: {
+      id: "m_plain", content: "just chatting", group_openid: "g", author: { id: "u" },
+      mentions: [{ id: "someone", is_you: false }],
+    },
+  });
+  assert.equal(plain.mentioned, false);
+
   const voice = parseDispatch({
     t: "C2C_MESSAGE_CREATE",
     d: {

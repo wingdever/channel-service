@@ -27,14 +27,19 @@ function readBody(req, onTooLarge) {
   });
 }
 
-function parseInstanceFilter(url = "") {
+function queryParams(url = "") {
+  const out = {};
   const query = url.split("?")[1] || "";
   for (const pair of query.split("&")) {
     if (!pair) continue;
     const [key, raw = ""] = pair.split("=");
-    if (key === "instanceId") return decodeURIComponent(raw);
+    out[decodeURIComponent(key)] = decodeURIComponent(raw);
   }
-  return null;
+  return out;
+}
+
+function parseInstanceFilter(url = "") {
+  return queryParams(url).instanceId || null;
 }
 
 /**
@@ -42,6 +47,8 @@ function parseInstanceFilter(url = "") {
  * @param {(instanceId: string) => Object|null} options.lookupChannel
  * @param {(payload: Object) => Promise<void>} [options.onDeliver] history writer
  * @param {() => Object[]} [options.getPending] messages to replay on subscribe
+ * @param {(instanceId: string) => Promise<Object[]>} [options.getConversations] conversation list
+ * @param {(instanceId: string, conversationKey: string) => Promise<Object[]>} [options.getHistory] conversation history
  * @param {(messages: Object[]) => void} [options.onReplay] called after replay
  * @param {(eventIds: string[]) => Promise<void>} [options.onAck] ack bundled into proactive
  * @param {number} [options.port] 0 picks an ephemeral port
@@ -53,6 +60,8 @@ export function createChannelCallback({
   onDeliver = async () => {},
   onAck = async () => {},
   getPending = () => [],
+  getConversations = async () => [],
+  getHistory = async () => [],
   onReplay = () => {},
   getStatus = () => null,
   features = ["messages", "interactions", "proactive", "auth"],
@@ -273,6 +282,27 @@ export function createChannelCallback({
         subscribe(req, res).catch((err) => {
           log(`[channel-callback] subscribe failed: ${(err && err.message) || err}`);
           if (!res.writableEnded) res.end();
+        });
+        return;
+      }
+      // Read-only history views for the agent's manual chat UI.
+      if ((path === "/conversations" || path === "/history") && req.method === "GET") {
+        if (!authorized(req)) return rejectUnauthorized(res);
+        const q = queryParams(req.url);
+        const instanceId = String(q.instanceId || "");
+        if (!instanceId) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({ ok: false, error: "instanceId is required" }));
+        }
+        const work = path === "/conversations"
+          ? getConversations(instanceId)
+          : getHistory(instanceId, String(q.conversationKey || ""));
+        Promise.resolve(work).then((result) => {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, rows: result || [] }));
+        }, (err) => {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: (err && err.message) || String(err) }));
         });
         return;
       }

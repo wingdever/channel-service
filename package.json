@@ -3,15 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.15.0",
   "description": "Standalone IM channel service: platform connection, SQLite WAL history, HTTP/SSE surface for a separate agent core to consume.",
   "engines": {
     "node": ">=22"
   },
-  "workspaces": [
-    "packages/*"
-  ],
   "scripts": {
     "start": "node services/run/cli.js",
+    "admin": "node services/admin/cli.js",
     "test": "node --test \"test/**/*.test.js\"",
     "check": "node scripts/check-boundaries.mjs"
   },

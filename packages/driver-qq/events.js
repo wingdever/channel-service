@@ -49,7 +49,11 @@ export function parseDispatch(frame, { type = "qq", instanceId = "", botId = "" 
     // QQ replies are passive: the answer must quote the id of the message it
     // answers, otherwise it counts against the active-push quota.
     replyTo: String(d.id || ""),
-    mentioned: frame.t === "GROUP_AT_MESSAGE_CREATE",
+    // With "receive all group messages" enabled, an @-bot message arrives as
+    // GROUP_MESSAGE_CREATE, so the event type alone is not enough. QQ's
+    // mentions list marks the bot with is_you=true.
+    mentioned: frame.t === "GROUP_AT_MESSAGE_CREATE"
+      || (Array.isArray(d.mentions) && d.mentions.some((m) => m && m.is_you === true)),
     // The model never sees `attachments` directly -- whatever builds the prompt
     // reads `messages` -- so describe them inline, and keep the structured copy
     // (url, mime, size) beside it for anything that wants to download.

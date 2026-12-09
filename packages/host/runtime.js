@@ -22,6 +22,7 @@ import { createSqliteAdapter } from "./history/sqlite-adapter.js";
 import { acquireChannelLock, releaseChannelLock } from "./lock.js";
 import { ensureServiceToken } from "./token.js";
 import { channelDataPath, dataPath } from "./paths.js";
+import { shouldDeliver } from "./delivery.js";
 
 const DEFAULT_ARCHIVE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
@@ -58,6 +59,7 @@ export async function startChannelService({
   historyFile = null,
   archiveDir = null,
   dedupeFile = null,
+  delivery = null,
   archiveIntervalMs = DEFAULT_ARCHIVE_INTERVAL_MS,
   olderThanDays = 90,
   log = () => {},
@@ -149,6 +151,8 @@ export async function startChannelService({
       }),
       lookupChannel: (candidate) => (String(candidate) === id ? channels[0] : null),
       getPending: (candidate) => history.getPending(candidate),
+      getConversations: (candidate) => history.conversations(candidate),
+      getHistory: (instance, key) => history.forConversation(instance, key),
       onReplay: (messages) => history.markPublished(messages.map((m) => m.eventId)),
       onAck: (ids) => history.ack(ids),
       onDeliver: async (payload) => {
@@ -171,7 +175,10 @@ export async function startChannelService({
       channels,
       log,
       publish: async (message) => {
+        // Always write history first; delivery filtering only controls the
+        // live SSE push, so excluded messages remain readable via /history.
         await history.append(message);
+        if (!shouldDeliver(message, delivery)) return;
         const result = callback.publish(message);
         if (result.sent > 0) await history.markPublished(result.eventIds);
         // Published is not acknowledged: the service replays until core ACKs.

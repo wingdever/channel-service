@@ -3,4 +3,6 @@ node_modules/
 .DS_Store
 # runtime state never belongs in the repo
 channels.json
+channels/
+archive/
 data/

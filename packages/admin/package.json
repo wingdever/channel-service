@@ -1,0 +1,8 @@
+{
+  "name": "@channel-service/admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local admin server: config API + static UI for channel instances",
+  "main": "index.js"
+}

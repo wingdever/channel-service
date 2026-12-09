@@ -186,6 +186,41 @@ export function createChannelHistory({ db } = {}) {
     }).filter(Boolean);
   }
 
+  /** Conversation keys seen for an instance, newest first. For UI session lists. */
+  async function conversations(instanceId, limit = 100) {
+    await init();
+    // Aggregate in JS from the stored payloads. This keeps senderId available
+    // (it lives inside payload, not as a column) and avoids GROUP BY so the
+    // in-memory test adapter behaves like production.
+    const rows = await db.all(
+      `SELECT conversation_key AS conversationKey, payload, created_at AS createdAt
+       FROM messages WHERE instance_id = ? ORDER BY created_at ASC`,
+      [String(instanceId)]
+    );
+    const byKey = new Map();
+    for (const row of rows) {
+      const key = String(row.conversationKey || "");
+      let payload = null;
+      try { payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload; } catch (_) { /* skip */ }
+      const entry = byKey.get(key) || { conversationKey: key, count: 0, lastAt: null, senderId: "", recvType: "", lastMessage: "" };
+      entry.count += 1;
+      entry.lastAt = row.createdAt || entry.lastAt;
+      if (payload && payload.senderId) entry.senderId = String(payload.senderId);
+      if (payload && payload.recvType) entry.recvType = String(payload.recvType);
+      // Last visible text in the conversation, for the UI session list.
+      if (payload && Array.isArray(payload.messages)) {
+        const texts = payload.messages
+          .map((m) => (m && m.content != null ? String(m.content) : ""))
+          .filter(Boolean);
+        if (texts.length) entry.lastMessage = texts[texts.length - 1];
+      }
+      byKey.set(key, entry);
+    }
+    return [...byKey.values()]
+      .sort((a, b) => String(b.lastAt || "").localeCompare(String(a.lastAt || "")))
+      .slice(0, limit);
+  }
+
   /** Store an outbound message without putting it in the pending queue. */
   async function appendOutbound(message) {
     if (!message || !message.eventId) return false;
@@ -255,7 +290,7 @@ export function createChannelHistory({ db } = {}) {
     return results;
   }
 
-  return { init, append, appendOutbound, getPending, getDeadLetters, requeueDeadLetters, markPublished, markDelivered, ack, forConversation, archive };
+  return { init, append, appendOutbound, getPending, getDeadLetters, requeueDeadLetters, markPublished, markDelivered, ack, forConversation, conversations, archive };
 }
 
 export default { createChannelHistory };

@@ -56,7 +56,7 @@ const HELP = `usage: node services/run/cli.js --channel <instance-id> [options]
   --channel <id>   which instance from channels.json to start (default: first enabled)
   --config <file>  read another channels.json (tests / alternate deployments)
   --data-dir <dir> where history, locks and the service token live
-                   (default: $CHANNEL_SERVICE_DATA_DIR or ~/.channel-service)
+                   (default: $CHANNEL_SERVICE_DATA_DIR or the repository root)
   --quiet          only print warnings/errors
 
   registered drivers: ${types.join(", ")}`;
@@ -117,6 +117,7 @@ async function main() {
     token: null,
     historyFile: instanceEnv(id, "HISTORY_DB") || process.env.CHANNEL_HISTORY_DB || null,
     archiveDir: instanceEnv(id, "ARCHIVE_DIR") || process.env.CHANNEL_ARCHIVE_DIR || null,
+    delivery: instance.options && instance.options.delivery ? instance.options.delivery : null,
     log,
   });
   log(`[${id}] waiting for events; Ctrl-C to stop`);
