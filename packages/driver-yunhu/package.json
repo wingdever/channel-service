@@ -4,5 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Yunhu bot driver (long connection or webhook mode, token in query string).",
-  "main": "index.js"
+  "main": "index.js",
+  "dependencies": {
+    "@channel-service/platform-kit": "workspace:*"
+  }
 }

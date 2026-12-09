@@ -4,5 +4,8 @@
   "private": true,
   "type": "module",
   "description": "QQ bot driver (WebSocket gateway, approval/plan/question cards, interaction clicks).",
-  "main": "index.js"
+  "main": "index.js",
+  "dependencies": {
+    "@channel-service/platform-kit": "workspace:*"
+  }
 }

@@ -4,5 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Service lifecycle: registry, manager, callback surface, inbound pipeline, SQLite history, lock, token.",
-  "main": "index.js"
+  "main": "index.js",
+  "dependencies": {
+    "@channel-service/contract": "workspace:*",
+    "@channel-service/platform-kit": "workspace:*"
+  }
 }

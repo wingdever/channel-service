@@ -4,5 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Feishu / Lark bot driver (WebSocket transport, SDK connector, card projection).",
-  "main": "index.js"
+  "main": "index.js",
+  "dependencies": {
+    "@channel-service/platform-kit": "workspace:*"
+  }
 }

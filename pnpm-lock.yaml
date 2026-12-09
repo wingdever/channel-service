@@ -6,6 +6,9 @@ importers:
   .:
     configDependencies: {}
     packageManagerDependencies:
+      '@pnpm/exe':
+        specifier: 12.15.0
+        version: 12.15.0
       pnpm:
         specifier: 12.15.0
         version: 12.15.0
@@ -89,6 +92,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@pnpm/exe@12.15.0':
+    resolution: {integrity: sha512-TB8j1Xzjl7KIuq+kWkPuEPNaQSECL+cFO+1BBhKmeDJo6zKNkgCAlm7gl8Dezz+sP5rnqDjDYKdISvC5j2lKwQ==}
+    engines: {node: '>=18'}
+    hasBin: true
+
   pnpm@12.15.0:
     resolution: {integrity: sha512-s5UdbW/0qfE9x89WzSjSuOs328ycaOUuHhGRhz6p+CoBcoerULqtxczElPA2xnwOR+sTYIwvo29HcRth6hKOYQ==}
     engines: {node: '>=18'}
@@ -138,6 +146,23 @@ snapshots:
   '@pnpm/exe.win32-x64@12.15.0':
     optional: true
 
+  '@pnpm/exe@12.15.0':
+    optionalDependencies:
+      '@pnpm/exe.android-arm64': 12.15.0
+      '@pnpm/exe.android-x64': 12.15.0
+      '@pnpm/exe.darwin-arm64': 12.15.0
+      '@pnpm/exe.darwin-x64': 12.15.0
+      '@pnpm/exe.freebsd-x64': 12.15.0
+      '@pnpm/exe.linux-arm64': 12.15.0
+      '@pnpm/exe.linux-arm64-musl': 12.15.0
+      '@pnpm/exe.linux-ppc64': 12.15.0
+      '@pnpm/exe.linux-riscv64': 12.15.0
+      '@pnpm/exe.linux-s390x': 12.15.0
+      '@pnpm/exe.linux-x64': 12.15.0
+      '@pnpm/exe.linux-x64-musl': 12.15.0
+      '@pnpm/exe.win32-arm64': 12.15.0
+      '@pnpm/exe.win32-x64': 12.15.0
+
   pnpm@12.15.0:
     optionalDependencies:
       '@pnpm/exe.android-arm64': 12.15.0
@@ -172,18 +197,63 @@ importers:
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
+    devDependencies:
+      '@channel-service/admin':
+        specifier: workspace:*
+        version: link:packages/admin
+      '@channel-service/contract':
+        specifier: workspace:*
+        version: link:packages/contract
+      '@channel-service/driver-feishu':
+        specifier: workspace:*
+        version: link:packages/driver-feishu
+      '@channel-service/driver-qq':
+        specifier: workspace:*
+        version: link:packages/driver-qq
+      '@channel-service/driver-yunhu':
+        specifier: workspace:*
+        version: link:packages/driver-yunhu
+      '@channel-service/host':
+        specifier: workspace:*
+        version: link:packages/host
+      '@channel-service/platform-kit':
+        specifier: workspace:*
+        version: link:packages/platform-kit
 
-  packages/admin: {}
+  packages/admin:
+    dependencies:
+      '@channel-service/host':
+        specifier: workspace:*
+        version: link:../host
 
   packages/contract: {}
 
-  packages/driver-feishu: {}
+  packages/driver-feishu:
+    dependencies:
+      '@channel-service/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
 
-  packages/driver-qq: {}
+  packages/driver-qq:
+    dependencies:
+      '@channel-service/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
 
-  packages/driver-yunhu: {}
+  packages/driver-yunhu:
+    dependencies:
+      '@channel-service/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
 
-  packages/host: {}
+  packages/host:
+    dependencies:
+      '@channel-service/contract':
+        specifier: workspace:*
+        version: link:../contract
+      '@channel-service/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
 
   packages/platform-kit: {}
 

@@ -17,5 +17,14 @@
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.76.0",
     "better-sqlite3": "^13.2.0"
+  },
+  "devDependencies": {
+    "@channel-service/admin": "workspace:*",
+    "@channel-service/contract": "workspace:*",
+    "@channel-service/driver-feishu": "workspace:*",
+    "@channel-service/driver-qq": "workspace:*",
+    "@channel-service/driver-yunhu": "workspace:*",
+    "@channel-service/host": "workspace:*",
+    "@channel-service/platform-kit": "workspace:*"
   }
 }

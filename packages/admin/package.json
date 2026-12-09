@@ -4,5 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Local admin server: config API + static UI for channel instances",
-  "main": "index.js"
+  "main": "index.js",
+  "dependencies": {
+    "@channel-service/host": "workspace:*"
+  }
 }
