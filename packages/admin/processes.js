@@ -57,6 +57,18 @@ export function startInstance(id, { dataDir = null, env = process.env, log = () 
   return { ok: true, pid: child.pid, message: `instance "${id}" starting (pid ${child.pid})` };
 }
 
+export function signalInstance(id, { signal = "SIGUSR1", log = () => {} } = {}) {
+  const status = instanceStatus(id);
+  if (!status.running) return { ok: false, error: `instance "${id}" is not running` };
+  try {
+    process.kill(status.pid, signal);
+    log(`[admin] sent ${signal} to ${id} (pid ${status.pid})`);
+    return { ok: true, pid: status.pid };
+  } catch (err) {
+    return { ok: false, error: `cannot signal ${id}: ${err.message}` };
+  }
+}
+
 export function stopInstance(id, { signal = "SIGTERM", log = () => {} } = {}) {
   const status = instanceStatus(id);
   if (!status.running) {
@@ -71,4 +83,4 @@ export function stopInstance(id, { signal = "SIGTERM", log = () => {} } = {}) {
   }
 }
 
-export default { REPO_ROOT, instanceStatus, startInstance, stopInstance };
+export default { REPO_ROOT, instanceStatus, startInstance, stopInstance, signalInstance };

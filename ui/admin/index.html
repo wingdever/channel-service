@@ -31,47 +31,54 @@
         <button id="editorClose" class="btn" type="button">关闭</button>
       </div>
       <form id="editorForm" class="form">
-        <div class="grid">
-          <label>实例 id <input name="id" required pattern="[a-zA-Z0-9._-]+" placeholder="wing-bot"></label>
-          <label>类型 <select name="type" id="typeSelect"></select></label>
-          <label class="check"><input name="enabled" type="checkbox" checked> 启用</label>
-          <label>信任策略 <input name="trust" placeholder="allowlist"></label>
-        </div>
-
         <fieldset>
-          <legend>凭据（明文；留空即清空该字段）</legend>
-          <div id="credFields" class="grid"></div>
-        </fieldset>
-
-        <fieldset>
-          <legend>选项</legend>
-          <div class="grid">
-            <label>servicePort <input name="servicePort" type="number" min="1" max="65535" placeholder="18766"></label>
+          <legend>平台连接</legend>
+          <fieldset class="subfields">
+            <legend>基础信息</legend>
+            <label>平台 <select name="type" id="typeSelect"></select></label>
+            <label class="check"><input name="platformEnabled" type="checkbox" checked> 启用平台连接</label>
+          </fieldset>
+          <fieldset>
+            <legend>凭据</legend>
+            <div id="credFields" class="grid"></div>
+          </fieldset>
+          <fieldset class="subfields">
+            <legend>选项</legend>
+            <label>机器人 ID（只读） <input name="platformBotId" readonly></label>
+            <label>昵称（只读） <input name="platformNickname" readonly></label>
             <label>qps <input name="qps" type="number" min="0" placeholder="3"></label>
             <label>throttleMs <input name="throttleMs" type="number" min="0" placeholder="250"></label>
             <label>mode（云湖） <input name="mode" placeholder="ws"></label>
             <label>intents（QQ） <input name="intents" type="number" min="0" placeholder="33554432"></label>
-          </div>
+          </fieldset>
         </fieldset>
 
         <fieldset>
-          <legend>消息推送过滤（哪些消息主动推给 agent；不推的仍写入历史）</legend>
-          <div class="grid">
-            <label class="check"><input name="deliveryEnabled" type="checkbox" checked> 启用推送</label>
-            <label>会话名单模式
-              <select name="conversationMode">
-                <option value="">不过滤</option>
-                <option value="allow">只推名单内</option>
-                <option value="deny">名单内不推</option>
-              </select>
-            </label>
-            <label class="full">会话 id 名单（逗号分隔；群聊用群 id，私聊用 openid）
-              <textarea name="conversationKeys" rows="2" placeholder="FA66…,36C3…"></textarea>
-            </label>
-            <label class="check"><input name="groupAtOnly" type="checkbox"> 群聊只推 @机器人 的消息</label>
-            <label class="check"><input name="typeText" type="checkbox" checked> 推文本消息</label>
-            <label class="check"><input name="typeAttachment" type="checkbox" checked> 推附件消息</label>
-          </div>
+          <legend>开放服务</legend>
+          <fieldset class="subfields">
+            <legend>基础信息</legend>
+            <label class="check"><input name="consumerEnabled" type="checkbox" checked> 开放 HTTP 服务</label>
+            <label>servicePort <input name="servicePort" type="number" min="0" max="65535" placeholder="18766"></label>
+          </fieldset>
+          <fieldset>
+            <legend>消息推送过滤</legend>
+            <div class="grid">
+              <label class="check"><input name="deliveryEnabled" type="checkbox" checked> 启用推送</label>
+              <label>会话名单模式
+                <select name="conversationMode">
+                  <option value="">不过滤</option>
+                  <option value="allow">只推名单内</option>
+                  <option value="deny">名单内不推</option>
+                </select>
+              </label>
+              <label class="full">会话 id 名单（逗号分隔；群聊用群 id，私聊用 openid）
+                <textarea name="conversationKeys" rows="2" placeholder="FA66…,36C3…"></textarea>
+              </label>
+              <label class="check"><input name="groupAtOnly" type="checkbox"> 群聊只推 @机器人 的消息</label>
+              <label class="check"><input name="typeText" type="checkbox" checked> 推文本消息</label>
+              <label class="check"><input name="typeAttachment" type="checkbox" checked> 推附件消息</label>
+            </div>
+          </fieldset>
         </fieldset>
 
         <div id="formError" class="form-error" hidden></div>
@@ -82,6 +89,30 @@
       </form>
     </section>
   </main>
+
+  <div id="newModal" class="modal" hidden>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>新增实例</h2>
+        <button id="newCancelBtn" class="btn" type="button">取消</button>
+      </div>
+      <form id="newForm" class="form">
+        <div class="grid">
+          <label>平台 <select id="newTypeSelect"></select></label>
+          <label>servicePort（推荐值可改） <input id="newServicePort" type="number" min="0" max="65535" placeholder="18766"></label>
+        </div>
+        <fieldset>
+          <legend>凭据</legend>
+          <div id="newCredFields" class="grid"></div>
+        </fieldset>
+        <label class="check"><input id="newConsumerEnabled" type="checkbox" checked> 开放 HTTP 服务</label>
+        <div id="newFormError" class="form-error" hidden></div>
+        <div class="form-actions">
+          <button id="newSaveBtn" class="btn btn-primary" type="submit">创建</button>
+        </div>
+      </form>
+    </section>
+  </div>
 
   <script src="/app.js"></script>
 </body>

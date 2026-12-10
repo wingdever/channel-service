@@ -14,7 +14,7 @@
 import { createAppSecretTokenAuth } from "@channel-service/platform-kit/auth/index.js";
 import { ChannelError, ERROR_KINDS } from "@channel-service/platform-kit/errors.js";
 
-export const DEFAULT_API_BASE = "https://api.sgroup.qq.com";
+export const DEFAULT_API_BASE = "https://api.bot.qq.com";
 export const TOKEN_URL = "https://bots.qq.com/app/getAppAccessToken";
 
 // QQ reports business failures in a 200 response body: `err_code` is the

@@ -52,6 +52,65 @@ test("generic channel service owns history, lock, auth and ACK", async () => {
   assert.equal(fs.existsSync(path.join(dir, "history.db")), false, "temp dir removed after stop");
 });
 
+test("a pure-ingest service stores messages without opening HTTP", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "channel-ingest-"));
+  const id = "fake-ingest";
+  const fake = createFakeChannel({ instance: { id } });
+  const service = await startChannelService({
+    instanceId: id,
+    channels: [fake],
+    expose: false,
+    historyFile: path.join(dir, "history.db"),
+    archiveDir: path.join(dir, "archive"),
+    dedupeFile: path.join(dir, "dedupe.json"),
+    archiveIntervalMs: 0,
+    log: () => {},
+  });
+  try {
+    assert.equal(service.address, null);
+    assert.equal(service.callback, null);
+    await fake.inject({
+      eventId: "ingest-1", type: "fake", instanceId: id, conversationKey: "C1",
+      messages: [{ role: "user", content: "stored" }],
+    });
+    await sleep(20);
+    assert.deepEqual((await service.history.forConversation(id, "C1")).map((m) => m.eventId), ["ingest-1"]);
+    assert.deepEqual((await service.history.getPending(id)).map((m) => m.eventId), ["ingest-1"]);
+  } finally {
+    await service.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("exposure can be toggled at runtime without restarting", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "channel-exposure-"));
+  const id = "fake-exposure";
+  const fake = createFakeChannel({ instance: { id } });
+  const service = await startChannelService({
+    instanceId: id,
+    channels: [fake],
+    expose: false,
+    port: 0,
+    token: "exposure-token",
+    historyFile: path.join(dir, "history.db"),
+    archiveDir: path.join(dir, "archive"),
+    dedupeFile: path.join(dir, "dedupe.json"),
+    archiveIntervalMs: 0,
+    log: () => {},
+  });
+  try {
+    assert.equal(service.address, null);
+    assert.equal(await service.setExposure(true), true);
+    const health = await fetch(service.address.healthUrl);
+    assert.equal(health.status, 200);
+    assert.equal(await service.setExposure(false), false);
+    assert.equal(service.address, null);
+  } finally {
+    await service.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a second service for the same instance is refused by the shared lock", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "channel-service-"));
   const id = "fake-locked";

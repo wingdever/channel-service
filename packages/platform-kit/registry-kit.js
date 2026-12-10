@@ -43,10 +43,14 @@ export function envNameFor(instanceId, field, envPrefix = "CHANNEL") {
  */
 export function applyEnvOverrides(instance, envPrefix = "CHANNEL") {
   if (!instance || !instance.id) return instance;
-  const credentials = { ...(instance.credentials || {}) };
+  const platform = instance.platform && typeof instance.platform === "object" ? instance.platform : null;
+  const source = platform ? platform.credentials : instance.credentials;
+  if (!source || typeof source !== "object" || Array.isArray(source)) return instance;
+  const credentials = { ...source };
   for (const field of Object.keys(credentials)) {
     const envName = envNameFor(instance.id, field, envPrefix);
     if (process.env[envName]) credentials[field] = process.env[envName];
   }
+  if (platform) return { ...instance, platform: { ...platform, credentials } };
   return { ...instance, credentials };
 }

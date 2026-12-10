@@ -2,45 +2,69 @@
   "channels": [
     {
       "id": "alice-qq",
-      "type": "qq",
-      "enabled": true,
-      "trust": "allowlist",
-      "credentials": {
-        "appId": "",
-        "appSecret": "",
-        "botId": ""
+      "platform": {
+        "basic": {
+          "type": "qq",
+          "enabled": true
+        },
+        "credentials": {
+          "appId": "",
+          "appSecret": ""
+        },
+        "options": {
+          "qps": 3,
+          "intents": 33554432
+        }
       },
-      "options": {
-        "intents": 33554432,
-        "qps": 3,
-        "servicePort": 18766
+      "consumer": {
+        "basic": {
+          "enabled": true,
+          "servicePort": 18766
+        }
       }
     },
     {
       "id": "wing-bot",
-      "type": "feishu",
-      "enabled": false,
-      "credentials": {
-        "appId": "",
-        "appSecret": ""
+      "platform": {
+        "basic": {
+          "type": "feishu",
+          "enabled": false
+        },
+        "credentials": {
+          "appId": "",
+          "appSecret": ""
+        },
+        "options": {}
       },
-      "options": {
-        "servicePort": 18767
+      "consumer": {
+        "basic": {
+          "enabled": true,
+          "servicePort": 18767
+        }
       }
     },
     {
       "id": "ami-yunhu",
-      "type": "yunhu",
-      "enabled": false,
-      "credentials": {
-        "botId": "",
-        "token": ""
+      "platform": {
+        "basic": {
+          "type": "yunhu",
+          "enabled": false
+        },
+        "credentials": {
+          "botId": "",
+          "token": ""
+        },
+        "options": {
+          "qps": 3,
+          "throttleMs": 300,
+          "mode": "ws"
+        }
       },
-      "options": {
-        "mode": "ws",
-        "qps": 3,
-        "throttleMs": 300,
-        "servicePort": 18768
+      "consumer": {
+        "basic": {
+          "enabled": true,
+          "servicePort": 18768
+        }
       }
     }
   ]

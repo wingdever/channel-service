@@ -15,11 +15,15 @@
 //   node services/run/cli.js --channel ami-yunhu --quiet
 //   node services/run/cli.js --channel alice-qq --data-dir /var/lib/channel-service
 
+import path from "node:path";
 import process from "node:process";
 
-import { loadConfig, createChannels } from "@channel-service/host/registry.js";
+import { loadConfig, createChannels, DEFAULT_CONFIG_FILE } from "@channel-service/host/registry.js";
 import { startChannelService } from "@channel-service/host/runtime.js";
 import { setDataRoot } from "@channel-service/host/paths.js";
+import {
+  normalizeInstances, readConfigFile, resolveServicePort, recordServicePort, recordPlatformInfo,
+} from "@channel-service/admin/config.js";
 import { createDirectFetch } from "@channel-service/platform-kit/net/direct-fetch.js";
 import { drivers, types } from "./drivers.js";
 
@@ -69,18 +73,6 @@ function instanceEnv(instanceId, field) {
   return process.env[envKey(instanceId, field)] || "";
 }
 
-function servicePort(instance) {
-  const configured = instanceEnv(instance.instanceId, "SERVICE_PORT")
-    || process.env.CHANNEL_SERVICE_PORT
-    || instance.options?.servicePort
-    || 0;
-  const port = Number(configured);
-  if (!Number.isInteger(port) || port < 0) {
-    throw new Error(`invalid service port for channel "${instance.instanceId}": ${configured}`);
-  }
-  return port;
-}
-
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
@@ -90,8 +82,8 @@ async function main() {
   const log = makeLogger(args.quiet);
   if (args.dataDir) setDataRoot(args.dataDir);
 
-  const config = loadConfig(args.config || undefined);
-  const instances = (config.channels || []).filter((c) => c && c.enabled !== false);
+  const configFile = args.config ? path.resolve(args.config) : DEFAULT_CONFIG_FILE();
+  const instances = normalizeInstances(loadConfig(configFile)).filter((c) => c.enabled !== false);
   const id = args.channel || instances[0]?.id;
   if (!id) throw new Error(`no channel instance configured in ${args.config || "channels.json"}`);
 
@@ -100,6 +92,7 @@ async function main() {
     throw new Error(`unknown channel "${id}" (configured: ${instances.map((c) => c.id).join(", ") || "none"})`);
   }
   const normalized = { ...instance, instanceId: instance.id };
+  const expose = Boolean(instance.consumer) && instance.consumer.enabled !== false;
 
   // The cloud host sends plain fetch through a hijacking proxy that intermittently
   // answers the Feishu API with 504. The direct fetcher ignores proxy env for the
@@ -107,20 +100,46 @@ async function main() {
   const channels = await createChannels({
     drivers,
     config: { channels: [instance] },
-    deps: { fetch: createDirectFetch(), log },
+    deps: {
+      fetch: createDirectFetch(),
+      log,
+      onBotInfo: (info) => {
+        if (recordPlatformInfo(configFile, id, info)) log(`[${id}] recorded platform identity`);
+      },
+    },
   });
 
+  const requestedPort = resolveServicePort(normalized);
   const service = await startChannelService({
     instanceId: id,
     channels,
-    port: servicePort(normalized),
+    port: requestedPort,
+    expose,
     token: null,
     historyFile: instanceEnv(id, "HISTORY_DB") || process.env.CHANNEL_HISTORY_DB || null,
     archiveDir: instanceEnv(id, "ARCHIVE_DIR") || process.env.CHANNEL_ARCHIVE_DIR || null,
-    delivery: instance.options && instance.options.delivery ? instance.options.delivery : null,
+    delivery: instance.consumer && instance.consumer.delivery ? instance.consumer.delivery : null,
     log,
   });
-  log(`[${id}] waiting for events; Ctrl-C to stop`);
+  if (expose && requestedPort === 0 && recordServicePort(configFile, id, service.address.port)) {
+    log(`[${id}] allocated servicePort ${service.address.port} -> ${configFile}`);
+  }
+  log(expose
+    ? `[${id}] waiting for events; Ctrl-C to stop`
+    : `[${id}] collecting to history without HTTP; Ctrl-C to stop`);
+
+  // SIGUSR1 re-reads the config and applies only the exposure switch. Service
+  // port and delivery changes still need a restart.
+  process.on("SIGUSR1", () => {
+    Promise.resolve().then(async () => {
+      const current = normalizeInstances(readConfigFile(configFile)).find((row) => row.id === id);
+      if (!current) return;
+      const wanted = Boolean(current.consumer) && current.consumer.enabled !== false;
+      const on = await service.setExposure(wanted);
+      if (on && requestedPort === 0) recordServicePort(configFile, id, service.address.port);
+      log(`[${id}] exposure ${on ? "enabled" : "disabled"}`);
+    }).catch((err) => log(`[${id}] exposure switch failed: ${err.message}`));
+  });
 
   let stopping = false;
   const shutdown = async (signal) => {

@@ -60,6 +60,7 @@ export async function startChannelService({
   archiveDir = null,
   dedupeFile = null,
   delivery = null,
+  expose = true,
   archiveIntervalMs = DEFAULT_ARCHIVE_INTERVAL_MS,
   olderThanDays = 90,
   log = () => {},
@@ -76,7 +77,6 @@ export async function startChannelService({
   }
   const dropLock = () => releaseChannelLock(lock.file);
 
-  const serviceToken = token || ensureServiceToken();
   const historyPath = historyFile || defaultHistoryFile(id);
   const archivePath = archiveDir || defaultArchiveDir(channels[0].type, id);
   const state = { deadLetters: 0 };
@@ -84,6 +84,7 @@ export async function startChannelService({
   let db = null;
   let history = null;
   let callback = null;
+  let address = null;
   let manager = null;
   let archiveTimer = null;
   let stopped = false;
@@ -108,34 +109,9 @@ export async function startChannelService({
     }
   };
 
-  const cleanup = async () => {
-    if (stopped) return;
-    stopped = true;
-    if (archiveTimer) {
-      clearInterval(archiveTimer);
-      archiveTimer = null;
-    }
-    try {
-      if (manager) await manager.stopAll();
-    } catch (err) {
-      log(`[${id}] stop failed: ${(err && err.message) || err}`);
-    }
-    try {
-      if (callback) await callback.close();
-    } catch (_) { /* already closed */ }
-    try {
-      if (db && typeof db.close === "function") db.close();
-    } catch (_) { /* already closed */ }
-    dropLock();
-  };
-
-  try {
-    db = await createSqliteAdapter({ file: historyPath });
-    history = createChannelHistory({ db });
-    log(`[${id}] history: SQLite WAL ${historyPath}`);
-    await runArchive();
-    if (archiveIntervalMs > 0) archiveTimer = setInterval(() => { runArchive(); }, archiveIntervalMs);
-
+  async function openHttp() {
+    if (callback || stopped) return;
+    const serviceToken = token || ensureServiceToken();
     callback = createChannelCallback({
       port,
       host,
@@ -168,8 +144,53 @@ export async function startChannelService({
       },
       log,
     });
-    const address = await callback.listen();
+    try {
+      address = await callback.listen();
+    } catch (err) {
+      callback = null;
+      address = null;
+      throw err;
+    }
     log(`[${id}] channel service on ${address.url}`);
+  }
+
+  async function closeHttp() {
+    if (!callback) return;
+    const current = callback;
+    callback = null;
+    address = null;
+    await current.close();
+  }
+
+  const cleanup = async () => {
+    if (stopped) return;
+    stopped = true;
+    if (archiveTimer) {
+      clearInterval(archiveTimer);
+      archiveTimer = null;
+    }
+    try {
+      if (manager) await manager.stopAll();
+    } catch (err) {
+      log(`[${id}] stop failed: ${(err && err.message) || err}`);
+    }
+    try {
+      await closeHttp();
+    } catch (_) { /* already closed */ }
+    try {
+      if (db && typeof db.close === "function") db.close();
+    } catch (_) { /* already closed */ }
+    dropLock();
+  };
+
+  try {
+    db = await createSqliteAdapter({ file: historyPath });
+    history = createChannelHistory({ db });
+    log(`[${id}] history: SQLite WAL ${historyPath}`);
+    await runArchive();
+    if (archiveIntervalMs > 0) archiveTimer = setInterval(() => { runArchive(); }, archiveIntervalMs);
+
+    if (expose) await openHttp();
 
     manager = createChannelManager({
       channels,
@@ -178,7 +199,7 @@ export async function startChannelService({
         // Always write history first; delivery filtering only controls the
         // live SSE push, so excluded messages remain readable via /history.
         await history.append(message);
-        if (!shouldDeliver(message, delivery)) return;
+        if (!callback || !shouldDeliver(message, delivery)) return;
         const result = callback.publish(message);
         if (result.sent > 0) await history.markPublished(result.eventIds);
         // Published is not acknowledged: the service replays until core ACKs.
@@ -186,22 +207,30 @@ export async function startChannelService({
       dedupeFactory: () => createDedupe({
         file: dedupeFile || channelDataPath(`dedupe-${id}.json`),
       }),
-      publishInteraction: (interaction) => callback.publishInteraction({
-        ...interaction,
-        instanceId: interaction.instanceId || id,
-      }),
+      publishInteraction: (interaction) => {
+        if (!callback) return;
+        callback.publishInteraction({
+          ...interaction,
+          instanceId: interaction.instanceId || id,
+        });
+      },
     });
     const snapshot = await manager.start(id, { by: "channel-service" });
     log(`[${id}] ${snapshot.status} eventMode=${snapshot.eventMode} streaming=${snapshot.streaming}`);
 
     return {
       id,
-      address,
+      get address() { return address; },
       snapshot,
       history,
       manager,
-      callback,
+      get callback() { return callback; },
       state,
+      async setExposure(enabled) {
+        if (enabled) await openHttp();
+        else await closeHttp();
+        return Boolean(callback);
+      },
       stop: cleanup,
     };
   } catch (err) {

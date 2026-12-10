@@ -6,13 +6,16 @@ import { validateConfig } from "@channel-service/admin/validate.js";
 
 const TYPES = ["qq", "feishu", "yunhu"];
 
-function config(overrides = {}) {
+function config() {
   return {
     channels: [{
-      id: "bot-1", type: "qq", enabled: true,
-      credentials: { appId: "a", appSecret: "b" },
-      options: { servicePort: 18766 },
-      ...overrides,
+      id: "bot-1",
+      platform: {
+        basic: { type: "qq", enabled: true },
+        credentials: { appId: "a", appSecret: "b" },
+        options: {},
+      },
+      consumer: { basic: { enabled: true, servicePort: 18766 } },
     }],
   };
 }
@@ -22,16 +25,22 @@ test("valid config passes", () => {
 });
 
 test("credentials may be empty (unconnected state)", () => {
-  assert.deepEqual(validateConfig(config({ credentials: {} }), { types: TYPES }), []);
+  const value = config();
+  value.channels[0].platform.credentials = {};
+  assert.deepEqual(validateConfig(value, { types: TYPES }), []);
 });
 
 test("rejects malformed config and ids", () => {
   assert.ok(validateConfig({}, { types: TYPES }).length > 0);
-  assert.ok(validateConfig(config({ id: "BAD ID" }), { types: TYPES }).some((p) => p.includes(".id")));
+  const bad = config();
+  bad.channels[0].id = "BAD ID";
+  assert.ok(validateConfig(bad, { types: TYPES }).some((p) => p.includes(".id")));
 });
 
 test("rejects unknown driver type", () => {
-  assert.ok(validateConfig(config({ type: "telegram" }), { types: TYPES }).some((p) => p.includes(".type")));
+  const bad = config();
+  bad.channels[0].platform.basic.type = "telegram";
+  assert.ok(validateConfig(bad, { types: TYPES }).some((p) => p.includes(".type")));
 });
 
 test("rejects duplicate ids and clashing ports", () => {
@@ -42,28 +51,42 @@ test("rejects duplicate ids and clashing ports", () => {
 });
 
 test("rejects out-of-range ports and wrong credential types", () => {
-  assert.ok(validateConfig(config({ options: { servicePort: 70000 } }), { types: TYPES }).some((p) => p.includes("servicePort")));
-  assert.ok(validateConfig(config({ credentials: { appId: 123 } }), { types: TYPES }).some((p) => p.includes("credentials.appId")));
+  const badPort = config();
+  badPort.channels[0].consumer.basic.servicePort = 70000;
+  assert.ok(validateConfig(badPort, { types: TYPES }).some((p) => p.includes("servicePort")));
+  const badCred = config();
+  badCred.channels[0].platform.credentials.appId = 123;
+  assert.ok(validateConfig(badCred, { types: TYPES }).some((p) => p.includes("credentials.appId")));
 });
 
 test("accepts a valid delivery config and rejects malformed fields", () => {
-  const good = config({
-    options: {
-      servicePort: 18766,
-      delivery: {
-        enabled: true,
-        conversations: { mode: "allow", keys: ["C1"] },
-        groupAtOnly: true,
-        types: ["text", "attachment"],
-      },
-    },
-  });
+  const good = config();
+  good.channels[0].consumer.delivery = {
+    enabled: true,
+    conversations: { mode: "allow", keys: ["C1"] },
+    groupAtOnly: true,
+    types: ["text", "attachment"],
+  };
   assert.deepEqual(validateConfig(good, { types: TYPES }), []);
 
-  const bad = config({
-    options: { delivery: { conversations: { mode: "maybe" }, types: ["video"] } },
-  });
+  const bad = config();
+  bad.channels[0].consumer.delivery = {
+    conversations: { mode: "maybe" },
+    types: ["video"],
+  };
   const problems = validateConfig(bad, { types: TYPES });
   assert.ok(problems.some((p) => p.includes("conversations.mode")));
   assert.ok(problems.some((p) => p.includes("delivery.types")));
+});
+
+test("consumer may be absent for a pure-ingest instance", () => {
+  const value = config();
+  delete value.channels[0].consumer;
+  assert.deepEqual(validateConfig(value, { types: TYPES }), []);
+});
+
+test("botId is not a QQ credential field", () => {
+  const bad = config();
+  bad.channels[0].platform.credentials.botId = "123";
+  assert.ok(validateConfig(bad, { types: TYPES }).some((p) => p.includes("credentials.botId")));
 });

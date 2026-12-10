@@ -43,6 +43,9 @@ function fakeFetch({ failSend } = {}) {
     if (url.includes("bots.qq.com/app/getAppAccessToken")) {
       return json({ access_token: "tok_1", expires_in: "7200" });
     }
+    if (url.endsWith("/users/@me")) {
+      return json({ id: "10880449181683288941", username: "alice", bot: true });
+    }
     if (url.endsWith("/gateway/bot")) {
       return json({ url: "wss://api.sgroup.qq.com/websocket", shards: 1 });
     }
@@ -134,6 +137,32 @@ test("identify uses the QQBot scheme and READY resolves start", async () => {
   } finally {
     await channel.stop();
   }
+});
+
+test("platform identity is reported and a failed lookup blocks start", async () => {
+  const reported = [];
+  const sockets = [];
+  const channel = build({
+    fetchImpl: fakeFetch(),
+    sockets,
+    deps: { onBotInfo: (info) => reported.push(info) },
+  });
+  try {
+    const started = channel.start(async () => {});
+    const socket = await waitForSocket(sockets);
+    socket.emit("message", { data: JSON.stringify({ op: 10, d: { heartbeat_interval: 1000 } }) });
+    await new Promise((r) => setTimeout(r, 10));
+    socket.emit("message", { data: JSON.stringify({ op: 0, s: 1, t: "READY", d: { session_id: "s1" } }) });
+    await started;
+    assert.deepEqual(reported, [{ botId: "10880449181683288941", nickname: "alice" }]);
+  } finally {
+    await channel.stop();
+  }
+
+  const base = fakeFetch();
+  const broken = (url, init) => (url.endsWith("/users/@me") ? json({}, 404) : base(url, init));
+  const bad = build({ fetchImpl: broken, sockets: [] });
+  await assert.rejects(bad.start(async () => {}), /qq api error: 404/);
 });
 
 test("the real turn's done event is sent as a passive reply", async () => {

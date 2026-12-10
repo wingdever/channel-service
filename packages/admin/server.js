@@ -7,9 +7,11 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { readConfigFile, writeConfigFile, configFileOf } from "./config.js";
+import {
+  readConfigFile, writeConfigFile, configFileOf, recommendServicePort, recordExposure,
+} from "./config.js";
 import { validateConfig } from "./validate.js";
-import { instanceStatus, startInstance, stopInstance, REPO_ROOT } from "./processes.js";
+import { instanceStatus, startInstance, stopInstance, signalInstance, REPO_ROOT } from "./processes.js";
 
 const UI_DIR = path.join(REPO_ROOT, "ui", "admin");
 const MAX_BODY = 1024 * 1024;
@@ -29,6 +31,46 @@ function readBody(req) {
     req.on("end", () => resolve(body));
     req.on("error", () => resolve(null));
   });
+}
+
+/**
+ * Keep platform-reported identity and a runtime-written servicePort when the
+ * form omits them. An explicit value in the incoming config always wins.
+ */
+export function preserveRuntimeFields(incoming, current) {
+  const rows = Array.isArray(incoming && incoming.channels) ? incoming.channels : [];
+  const currentRows = Array.isArray(current && current.channels) ? current.channels : [];
+  const byId = new Map(currentRows.filter((row) => row && row.id).map((row) => [row.id, row]));
+  return {
+    ...incoming,
+    channels: rows.map((row) => {
+      const old = row && row.id ? byId.get(row.id) : null;
+      if (!old) return row;
+      let next = row;
+      const oldPlatform = old.platform || {};
+      const oldOptions = oldPlatform.options || {};
+      const nextPlatform = { ...(row.platform || {}) };
+      const nextOptions = { ...(nextPlatform.options || {}) };
+      let optionsChanged = false;
+      for (const key of ["botId", "nickname"]) {
+        if (nextOptions[key] === undefined && oldOptions[key] !== undefined) {
+          nextOptions[key] = oldOptions[key];
+          optionsChanged = true;
+        }
+      }
+      if (optionsChanged) next = { ...next, platform: { ...nextPlatform, options: nextOptions } };
+      const oldBasic = (old.consumer && old.consumer.basic) || {};
+      const nextConsumer = next.consumer;
+      if (nextConsumer && nextConsumer.basic && Number.isInteger(oldBasic.servicePort)
+        && (nextConsumer.basic.servicePort === undefined || nextConsumer.basic.servicePort === null || nextConsumer.basic.servicePort === "")) {
+        next = {
+          ...next,
+          consumer: { ...nextConsumer, basic: { ...nextConsumer.basic, servicePort: oldBasic.servicePort } },
+        };
+      }
+      return next;
+    }),
+  };
 }
 
 function staticFile(res, pathname) {
@@ -70,16 +112,47 @@ export function createAdminServer({
       if (body == null) return send(res, 413, { ok: false, error: "body too large" });
       let config;
       try { config = JSON.parse(body); } catch (_) { return send(res, 400, { ok: false, error: "bad json" }); }
-      const problems = validateConfig(config, { types });
+      const merged = preserveRuntimeFields(config, readConfigFile(configFile));
+      const problems = validateConfig(merged, { types });
       if (problems.length) return send(res, 400, { ok: false, error: problems.join("; ") });
-      writeConfigFile(configFile, config);
-      log(`[admin] config saved (${config.channels.length} instances)`);
-      return send(res, 200, { ok: true, config });
+      writeConfigFile(configFile, merged);
+      log(`[admin] config saved (${merged.channels.length} instances)`);
+      return send(res, 200, { ok: true, config: merged });
+    }
+    if (pathname === "/api/recommend-port" && method === "GET") {
+      const port = await recommendServicePort(readConfigFile(configFile));
+      return send(res, 200, { port });
     }
     if (pathname === "/api/status" && method === "GET") {
       const config = readConfigFile(configFile);
       return send(res, 200, {
         instances: (config.channels || []).map((row) => instanceStatus(row.id, { dataDir })),
+      });
+    }
+    const exposure = pathname.match(/^\/api\/instances\/([^/]+)\/exposure$/);
+    if (exposure && method === "POST") {
+      const id = decodeURIComponent(exposure[1]);
+      const body = await readBody(req);
+      if (body == null) return send(res, 413, { ok: false, error: "body too large" });
+      let payload;
+      try { payload = JSON.parse(body); } catch (_) { return send(res, 400, { ok: false, error: "bad json" }); }
+      if (!payload || typeof payload.enabled !== "boolean") {
+        return send(res, 400, { ok: false, error: "enabled must be a boolean" });
+      }
+      const config = readConfigFile(configFile);
+      const row = (config.channels || []).find((item) => item && item.id === id);
+      if (!row) return send(res, 404, { ok: false, error: `unknown instance "${id}"` });
+      const hasPort = row.consumer && row.consumer.basic && row.consumer.basic.servicePort;
+      const port = payload.enabled && !hasPort ? await recommendServicePort(config) : undefined;
+      const consumer = recordExposure(configFile, id, payload.enabled, port);
+      const status = instanceStatus(id, { dataDir });
+      if (status.running) signalInstance(id, { log });
+      log(`[admin] exposure for ${id} -> ${payload.enabled}`);
+      return send(res, 200, {
+        ok: true,
+        enabled: payload.enabled,
+        running: status.running,
+        servicePort: consumer.basic.servicePort,
       });
     }
     const action = pathname.match(/^\/api\/instances\/([^/]+)\/(start|stop)$/);

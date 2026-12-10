@@ -45,7 +45,7 @@ export function createChannel({ instance = {}, deps = {} } = {}) {
   const instanceId = instance.id || "qq";
   const appId = String(credentials.appId || "");
   const appSecret = String(credentials.appSecret || "");
-  const botId = String(credentials.botId || "");
+  let currentBotId = String(instance.botId || credentials.botId || "");
 
   // Constructing a driver must not require credentials: a bot that is configured
   // but not connected is a legitimate boot state, and check() is what reports the
@@ -289,6 +289,20 @@ export function createChannel({ instance = {}, deps = {} } = {}) {
       if (problems.length) throw new Error(`channel "${instanceId}" cannot start: ${problems.join("; ")}`);
 
       interactionHandler = onInteraction;
+      // The platform knows the bot's User.id and nickname; the config copies
+      // are read-only cache. A failed lookup must block the connection.
+      const me = await api.call("GET", "/users/@me");
+      const platformBotId = String((me && me.id) || "");
+      if (!platformBotId) throw new Error("qq /users/@me returned no bot id");
+      currentBotId = platformBotId;
+      if (deps.onBotInfo) {
+        try {
+          await deps.onBotInfo({ botId: platformBotId, nickname: String((me && me.username) || "") });
+        } catch (err) {
+          if (deps.onError) deps.onError(err);
+        }
+      }
+
       gateway = createQqGateway({
         auth,
         call: api.call,
@@ -305,7 +319,7 @@ export function createChannel({ instance = {}, deps = {} } = {}) {
             return;
           }
 
-          const message = parseDispatch(frame, { type, instanceId, botId });
+          const message = parseDispatch(frame, { type, instanceId, botId: currentBotId });
           if (!message) return;
           // A plain text reply can be the answer to a free-text question or a
           // plan's "edit" branch. Consume it before the normal turn path.

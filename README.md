@@ -27,7 +27,7 @@ pnpm run admin
 
 终端会打印访问地址和 bearer token。浏览器打开该地址，把 token 粘进页面右上角解锁。前端只绑 loopback，token 用服务共用的那一个（`--token` / `CHANNEL_SERVICE_TOKEN` / `channels/service-token` 三处，优先级从前到后）。
 
-管理页能做的事：新增/编辑/删除实例、填凭据（明文回填）、设 servicePort 与启用状态、启停实例。写入前校验 id 格式、type 是否为已注册驱动、servicePort 不冲突、字段类型；凭据允许为空（未连接状态由驱动在启动时报告）。改完配置下次启动实例才生效；要立即生效就用页面上的启停按钮。
+管理页能做的事：新增/编辑/删除实例、填凭据（明文回填）、设启用状态、启停实例。每个实例分两段：`platform.basic/credentials/options` 描述平台连接，`consumer.basic/delivery` 描述对 agent 的暴露。新增走独立弹层，只填平台类型、凭据与端口；`id` 按 `<type>-<主凭据>` 生成，`servicePort` 从 `18766`–`18799` 顺序取第一个空闲端口预填，可改；取消勾选「开放 HTTP 服务」即只入库不暴露。写入前校验 id 格式、type 是否为已注册驱动、端口冲突与字段类型；凭据允许为空。端口为 `0` 时由系统分配并写回 `consumer.basic.servicePort`，重启复用，admin 保存时保留。运行中实例可在列表里切换暴露：配置写入后向实例发 `SIGUSR1`，无须重启；端口与推送过滤的改动仍需重启。
 
 也可用命令行直接跑实例：
 
@@ -40,11 +40,11 @@ pnpm start --channel alice-qq --data-dir /var/lib/channel-service
 
 ## 消息推送过滤
 
-哪些入站消息**主动推给 agent**（经 `/messages/subscribe`）由每个实例的 `options.delivery` 决定；未被推送的消息仍写入 history，agent 可通过 `/history` 主动读取。
+哪些入站消息**主动推给 agent**（经 `/messages/subscribe`）由每个实例的 `consumer.delivery` 决定；未被推送的消息仍写入 history，agent 可通过 `/history` 主动读取。
 
 ```jsonc
-"options": {
-  "servicePort": 18766,
+"consumer": {
+  "basic": { "enabled": true, "servicePort": 18766 },
   "delivery": {
     "enabled": true,                                  // false = 完全不推 SSE
     "conversations": { "mode": "allow", "keys": ["群id", "私聊openid"] }, // allow=只推名单内；deny=名单内不推
@@ -55,6 +55,8 @@ pnpm start --channel alice-qq --data-dir /var/lib/channel-service
 ```
 
 规则按顺序判定，任一不满足即不推：总开关 → 会话名单 → 群聊 @ 过滤 → 消息类型。缺省值（无 `delivery` 或未指定的字段）：`enabled: true`、`groupAtOnly: true`（群聊只推 @机器人）、`types: ["text"]`（纯附件不推，附件仍写 history）。要推附件或普通群消息需显式配置 `types: ["attachment"]` / `groupAtOnly: false`。配置在实例**启动时读入**，改动后需重启该实例进程才生效；admin 页面可编辑。
+
+`consumer` 段缺失或 `consumer.basic.enabled: false` 时，实例只连平台并把消息写入 SQLite 历史，不启动 HTTP、不生成 token、不推 SSE、不处理按钮交互。这种模式下不写投递标记，消息留在待推队列；以后开放 HTTP 时 agent 首次订阅会收到积压快照。运行中切换该开关不需要重启，发 `SIGUSR1` 即可。
 
 QQ 全量群消息模式下，@机器人消息也会以 `GROUP_MESSAGE_CREATE` 事件到达（不是 `GROUP_AT_MESSAGE_CREATE`）。驱动用事件体 `mentions[].is_you === true` 识别这类消息并标记 `mentioned: true`，确保 `groupAtOnly` 不会误拦。
 
@@ -109,7 +111,7 @@ channels/service-token            HTTP bearer token
 archive/<type>/<id>/YYYY-MM.db    归档月份
 ```
 
-agent 知道本仓库位置后直接读 `channels.json` 的实例清单（id/type/enabled/servicePort）来发现通道；凭据留在本仓库，不复制给 agent。
+agent 知道本仓库位置后直接读 `channels.json` 的实例清单，从 `consumer.basic.servicePort` 获取端口来发现通道；凭据留在本仓库，不复制给 agent。
 
 ## 当前缺口
 
